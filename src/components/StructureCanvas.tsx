@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeftRight, Trash2 } from 'lucide-react';
 import {
   AntennaContribution,
   AntennaModel,
@@ -62,11 +63,73 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
   onFlipAntenna,
   onRemoveAntenna,
 }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const [draggingInstanceId, setDraggingInstanceId] = useState<string | null>(null);
+  const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    instanceId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [catalogDragDistanceM, setCatalogDragDistanceM] = useState<number | null>(null);
   const dragGrabOffsetSvgYRef = useRef<number>(0);
+
+  // Clear selection/context menu if the referenced antenna no longer exists
+  useEffect(() => {
+    if (
+      selectedInstanceId &&
+      !placedAntennas.some((p) => p.instanceId === selectedInstanceId)
+    ) {
+      setSelectedInstanceId(null);
+    }
+    if (
+      contextMenu &&
+      !placedAntennas.some((p) => p.instanceId === contextMenu.instanceId)
+    ) {
+      setContextMenu(null);
+    }
+  }, [placedAntennas, selectedInstanceId, contextMenu]);
+
+  // Keyboard shortcuts: Delete / Backspace removes selected antenna, Escape closes menu/deselects
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        setContextMenu(null);
+        setSelectedInstanceId(null);
+        return;
+      }
+
+      if (isEditingInput) return;
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedInstanceId) {
+        e.preventDefault();
+        onRemoveAntenna(selectedInstanceId);
+        setSelectedInstanceId(null);
+        setContextMenu(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedInstanceId, onRemoveAntenna]);
+
+  // Close context menu on any outside click
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handleGlobalClick = () => setContextMenu(null);
+    window.addEventListener('click', handleGlobalClick);
+    return () => window.removeEventListener('click', handleGlobalClick);
+  }, [contextMenu]);
 
   // Geometry layout mapping (meters -> SVG pixels)
   const freeMastLengthM =
@@ -146,7 +209,29 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
     }
     (e.currentTarget as SVGGElement).setPointerCapture(e.pointerId);
     setDraggingInstanceId(instanceId);
+    setSelectedInstanceId(instanceId);
+    setContextMenu(null);
     onHoverInstance(instanceId);
+  };
+
+  const handleAntennaContextMenu = (
+    e: React.MouseEvent<SVGGElement>,
+    instanceId: string
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const menuW = 224;
+    const menuH = 128;
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const clampedX = Math.max(8, Math.min(rect.width - menuW - 8, rawX));
+    const clampedY = Math.max(8, Math.min(rect.height - menuH - 8, rawY));
+
+    setSelectedInstanceId(instanceId);
+    setContextMenu({ instanceId, x: clampedX, y: clampedY });
   };
 
   const handleAntennaPointerMove = (
@@ -308,6 +393,7 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
 
   return (
     <div
+      ref={containerRef}
       className="relative w-full h-full select-none rounded-2xl border border-slate-800 bg-slate-950/90 overflow-hidden shadow-2xl"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -370,7 +456,15 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
         ref={svgRef}
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         className="w-full h-full block"
-        onClick={() => onHoverInstance(null)}
+        onClick={() => {
+          onHoverInstance(null);
+          setSelectedInstanceId(null);
+          setContextMenu(null);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setContextMenu(null);
+        }}
       >
         <defs>
           {/* Sky / blueprint backdrop gradient */}
@@ -1245,6 +1339,7 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
           const y = distanceToY(placed.distanceFromAnchorM);
           const x = MAST_X + getDeflectionAtDistance(placed.distanceFromAnchorM);
           const isHovered = hoveredInstanceId === placed.instanceId;
+          const isSelected = selectedInstanceId === placed.instanceId;
           const isDragging = draggingInstanceId === placed.instanceId;
           const isDimmed =
             hoveredContribution !== null && !isHovered && !isDragging;
@@ -1312,8 +1407,11 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  setSelectedInstanceId(placed.instanceId);
+                  setContextMenu(null);
                   onHoverInstance(placed.instanceId);
                 }}
+                onContextMenu={(e) => handleAntennaContextMenu(e, placed.instanceId)}
               >
                 {/* Invisible generous hit area for effortless hover & dragging */}
                 <rect
@@ -1324,10 +1422,27 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
                   fill="transparent"
                 />
 
+                {/* Visible selection outline when antenna is selected */}
+                {isSelected && (
+                  <rect
+                    x={placed.side === 'right' ? -28 : -96}
+                    y={-28}
+                    width={124}
+                    height={56}
+                    rx={10}
+                    fill="#38bdf8"
+                    fillOpacity={0.08}
+                    stroke="#38bdf8"
+                    strokeWidth={1.6}
+                    strokeDasharray="5 3"
+                    pointerEvents="none"
+                  />
+                )}
+
                 <AntennaGraphic
                   antenna={model}
                   side={placed.side}
-                  isHovered={isHovered || isDragging}
+                  isHovered={isHovered || isSelected || isDragging}
                   isDimmed={isDimmed}
                 />
 
@@ -1344,8 +1459,14 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
                     rx={6}
                     fill="#0f172a"
                     fillOpacity={0.92}
-                    stroke={isHovered || isDragging ? meta.color : '#334155'}
-                    strokeWidth={isHovered || isDragging ? 1.5 : 1}
+                    stroke={
+                      isSelected
+                        ? '#38bdf8'
+                        : isHovered || isDragging
+                          ? meta.color
+                          : '#334155'
+                    }
+                    strokeWidth={isSelected ? 2 : isHovered || isDragging ? 1.5 : 1}
                   />
                   <circle cx={9} cy={13} r={3.5} fill={meta.color} />
                   <text
@@ -1710,12 +1831,91 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
         </div>
       )}
 
-      {/* Subtle hint at bottom-right when calculated & not hovering */}
-      {showActiveSimulation && !hoveredContribution && placedAntennas.length > 0 && (
+      {/* Subtle hint at bottom-left when selected or calculated */}
+      {!hoveredContribution && selectedInstanceId && (
+        <div className="absolute bottom-3 left-3 z-10 rounded-lg bg-slate-900/90 border border-sky-500/45 backdrop-blur px-3 py-1.5 text-[11px] text-sky-200 flex items-center gap-2 pointer-events-none shadow-lg">
+          <span>Antena seleccionada · Prem</span>
+          <kbd className="rounded bg-slate-800 border border-slate-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+            Supr
+          </kbd>
+          <span>per eliminar o clic dret per opcions.</span>
+        </div>
+      )}
+
+      {showActiveSimulation && !hoveredContribution && !selectedInstanceId && placedAntennas.length > 0 && (
         <div className="absolute bottom-3 left-3 z-10 rounded-lg bg-slate-900/80 border border-slate-700/70 backdrop-blur px-3 py-1.5 text-[11px] text-sky-200 pointer-events-none">
           Passa el cursor per sobre de cada antena per veure el seu impacte exacte sobre el moment flector total.
         </div>
       )}
+
+      {/* === RIGHT-CLICK CONTEXT MENU === */}
+      {contextMenu &&
+        (() => {
+          const placed = placedAntennas.find((p) => p.instanceId === contextMenu.instanceId);
+          const model = placed ? catalog.find((c) => c.id === placed.antennaId) : null;
+          if (!placed || !model) return null;
+          const meta = CATEGORY_META[model.category];
+
+          return (
+            <div
+              style={{ left: contextMenu.x, top: contextMenu.y }}
+              onClick={(e) => e.stopPropagation()}
+              onContextMenu={(e) => e.preventDefault()}
+              className="absolute z-30 w-56 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-md shadow-2xl overflow-hidden py-1"
+            >
+              {/* Menu Header */}
+              <div className="px-3 py-2 border-b border-slate-800 flex items-center gap-2">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: meta.color }}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate">
+                    {model.model}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    d = {formatNumberCa(placed.distanceFromAnchorM, 2)} m · Q ={' '}
+                    {getAntennaWindLoad(model, windSpeed)} N
+                  </div>
+                </div>
+              </div>
+
+              {/* Action: Flip side */}
+              <button
+                type="button"
+                onClick={() => {
+                  onFlipAntenna(placed.instanceId);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition cursor-pointer"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-sky-400" />
+                <span>Canviar de costat</span>
+              </button>
+
+              <div className="my-1 border-t border-slate-800" />
+
+              {/* Action: Delete antenna */}
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveAntenna(placed.instanceId);
+                  setSelectedInstanceId(null);
+                  setContextMenu(null);
+                }}
+                className="w-full px-3 py-2 text-left text-xs font-semibold text-rose-300 hover:bg-rose-950/70 hover:text-rose-200 flex items-center justify-between gap-2 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                  Eliminar antena
+                </span>
+                <kbd className="rounded bg-rose-950 border border-rose-500/40 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                  Supr
+                </kbd>
+              </button>
+            </div>
+          );
+        })()}
     </div>
   );
 };
