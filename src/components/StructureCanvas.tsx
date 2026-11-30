@@ -1349,8 +1349,13 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
             : null;
           const meta = CATEGORY_META[model.category];
 
-          // Wind force arrow length scaled cleanly
-          const arrowLen = Math.max(36, Math.min(120, 26 + windLoadQ * 0.11));
+          // Wind force arrow length & horizontal offset so Q_i badge never overlaps antenna geometry
+          const arrowLen = Math.max(36, Math.min(92, 28 + windLoadQ * 0.08));
+          const arrowEndX =
+            placed.side === 'left'
+              ? x - (model.category === 'SAT' ? 76 : 80)
+              : x - 34;
+          const arrowStartX = Math.max(82, arrowEndX - arrowLen);
 
           return (
             <g key={placed.instanceId}>
@@ -1358,28 +1363,28 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
               {showActiveSimulation && (
                 <g pointerEvents="none" opacity={isDimmed ? 0.25 : 1}>
                   <line
-                    x1={x - 24 - arrowLen}
+                    x1={arrowStartX}
                     y1={y}
-                    x2={x - 24}
+                    x2={arrowEndX}
                     y2={y}
                     stroke={isHovered ? '#fb923c' : '#38bdf8'}
                     strokeWidth={isHovered ? 3.2 : 2}
                     markerEnd={isHovered ? 'url(#arrowWindHot)' : 'url(#arrowWind)'}
                   />
                   <rect
-                    x={x - 26 - arrowLen}
-                    y={y - 20}
+                    x={arrowStartX}
+                    y={y - 21}
                     width={72}
                     height={16}
                     rx={4}
                     fill={isHovered ? '#431407' : '#0c4a6e'}
-                    fillOpacity={0.9}
+                    fillOpacity={0.94}
                     stroke={isHovered ? '#fb923c' : '#38bdf8'}
                     strokeWidth={0.9}
                   />
                   <text
-                    x={x - 26 - arrowLen + 36}
-                    y={y - 9}
+                    x={arrowStartX + 36}
+                    y={y - 10}
                     textAnchor="middle"
                     fill={isHovered ? '#fed7aa' : '#bae6fd'}
                     fontSize={9.5}
@@ -1446,19 +1451,19 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
                   isDimmed={isDimmed}
                 />
 
-                {/* Compact antenna tag badge & quick actions */}
+                {/* Compact antenna tag badge & quick actions (kept clear of wind arrows on the left) */}
                 <g
-                  transform={`translate(${placed.side === 'right' ? 96 : -214}, -13)`}
+                  transform={`translate(${placed.side === 'right' ? 96 : 22}, -13)`}
                   opacity={isDimmed ? 0.35 : 1}
                 >
                   <rect
                     x={0}
                     y={0}
-                    width={118}
+                    width={126}
                     height={26}
                     rx={6}
                     fill="#0f172a"
-                    fillOpacity={0.92}
+                    fillOpacity={0.94}
                     stroke={
                       isSelected
                         ? '#38bdf8'
@@ -1482,15 +1487,15 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
                     x={17}
                     y={21.5}
                     fill="#94a3b8"
-                    fontSize={8.2}
+                    fontSize={8.5}
                     className="font-mono"
                   >
-                    Q = {windLoadQ} N ({windSpeed}km/h)
+                    Q = {windLoadQ} N
                   </text>
 
                   {/* Flip side button */}
                   <g
-                    transform="translate(86, 5)"
+                    transform="translate(92, 5)"
                     className="cursor-pointer"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
@@ -1516,7 +1521,7 @@ export const StructureCanvas: React.FC<StructureCanvasProps> = ({
 
                   {/* Remove button */}
                   <g
-                    transform="translate(102, 5)"
+                    transform="translate(108, 5)"
                     className="cursor-pointer"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {

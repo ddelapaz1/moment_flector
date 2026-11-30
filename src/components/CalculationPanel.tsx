@@ -432,9 +432,9 @@ export const CalculationPanel: React.FC<CalculationPanelProps> = ({
                       <span
                         onMouseEnter={() => onHoverInstance(item.instanceId)}
                         onMouseLeave={() => onHoverInstance(null)}
-                        className={`rounded px-1 transition cursor-pointer ${
+                        className={`rounded px-1 font-semibold transition cursor-pointer ${
                           isHov
-                            ? 'bg-sky-500/25 text-white font-bold'
+                            ? 'bg-sky-500/25 text-white'
                             : 'hover:bg-slate-800'
                         }`}
                       >
@@ -456,9 +456,9 @@ export const CalculationPanel: React.FC<CalculationPanelProps> = ({
                         onMouseEnter={() => onHoverInstance(item.instanceId)}
                         onMouseLeave={() => onHoverInstance(null)}
                         style={isHov ? { borderColor: color, color: '#ffffff' } : undefined}
-                        className={`rounded px-1 border transition cursor-pointer ${
+                        className={`rounded px-1 font-semibold border transition cursor-pointer ${
                           isHov
-                            ? 'bg-slate-800 font-bold'
+                            ? 'bg-slate-800'
                             : 'border-transparent hover:bg-slate-900'
                         }`}
                       >
@@ -553,12 +553,14 @@ export const CalculationPanel: React.FC<CalculationPanelProps> = ({
               </div>
             </div>
 
-            {/* Active Hover Inspector Summary */}
+            {/* Active Hover Inspector Summary (fixed min-height so panel never jumps) */}
             {hoveredContribution ? (
-              <div className="rounded-xl border border-sky-500/45 bg-sky-950/35 p-3 text-xs space-y-1.5">
+              <div className="min-h-[112px] rounded-xl border border-sky-500/45 bg-sky-950/35 p-3 text-xs space-y-1.5">
                 <div className="font-bold text-sky-200 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-sky-400" />
-                  Impacte concret: {hoveredContribution.antenna.model}
+                  <Info className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span className="truncate">
+                    Impacte concret: {hoveredContribution.antenna.model}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
                   Aquesta antena aporta{' '}
@@ -573,13 +575,13 @@ export const CalculationPanel: React.FC<CalculationPanelProps> = ({
                   del moment flector total).
                   {hoveredContribution.distanceFromAnchorM > 2 &&
                   hoveredContribution.windLoadN >= 250
-                    ? ' Com que té una càrrega al vent Q molt elevada i està situada alta, multiplica dràsticament l’esforç. Prova de baixar-la a prop del punt d’anclatge!'
-                    : ' Si la mous més avall, reduiràs la distància d i el seu moment disminuirà proporcionalment.'}
+                    ? ' Càrrega Q molt alta i massa amunt: baixa-la cap a l’anclatge!'
+                    : ' Si la mous més avall, reduiràs d i el seu moment.'}
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3 text-[11px] text-slate-400 flex items-start gap-2">
-                <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+              <div className="min-h-[112px] rounded-xl border border-slate-800/80 bg-slate-950/50 p-3 text-[11px] text-slate-400 flex items-center gap-2">
+                <Info className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>
                   Passa el cursor sobre qualsevol antena del dibuix o de la llista per
                   inspeccionar-ne la contribució exacta sobre el moment flector total.

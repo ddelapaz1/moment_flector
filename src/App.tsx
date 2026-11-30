@@ -287,7 +287,7 @@ export const App: React.FC = () => {
   ]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-slate-950 text-slate-100">
       {/* Top Header Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
         <div className="max-w-[1680px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -374,7 +374,7 @@ export const App: React.FC = () => {
           />
         </main>
       ) : (
-        <main className="flex-1 max-w-[1680px] w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3">
+        <main className="flex-1 min-h-0 max-w-[1680px] w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3">
           {/* Compact Lesson Banner (if preset loaded) */}
           {lessonBanner && (
             <div className="rounded-xl border border-sky-500/30 bg-sky-950/35 px-3.5 py-2 flex items-center justify-between gap-3 text-xs text-sky-100">
@@ -420,9 +420,9 @@ export const App: React.FC = () => {
           </div>
 
           {/* 3-Column Interactive Workspace */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 min-h-[660px] lg:h-[calc(100vh-132px)]">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-1 gap-3.5 lg:overflow-hidden">
             {/* Left: Antenna Catalog */}
-            <div className="lg:col-span-3 min-h-[420px] lg:min-h-0">
+            <div className="lg:col-span-3 h-[440px] lg:h-full lg:min-h-0 lg:overflow-hidden">
               <CatalogPanel
                 catalog={catalog}
                 windSpeed={windSpeed}
@@ -434,7 +434,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Center: Interactive 2.5D Mast/Tower Canvas */}
-            <div className="lg:col-span-6 min-h-[540px] lg:min-h-0">
+            <div className="lg:col-span-6 h-[560px] lg:h-full lg:min-h-0 lg:overflow-hidden">
               <StructureCanvas
                 supportType={supportType}
                 wallAnchorHeightM={wallAnchorHeightM}
@@ -459,7 +459,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Right: Structure Controls, Calculate CTA & Impact Breakdown */}
-            <div className="lg:col-span-3 min-h-[480px] lg:min-h-0">
+            <div className="lg:col-span-3 h-[560px] lg:h-full lg:min-h-0 lg:overflow-hidden">
               <CalculationPanel
                 supportType={supportType}
                 wallAnchorHeightM={wallAnchorHeightM}
